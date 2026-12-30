@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "app.couchbrowser",
-  "versionCode": 37,
-  "versionName": "0.3.24",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/couch-browser-v0.3.24/Couch-Browser-0.3.24.apk",
-  "sha256": "9ccb4a567adfbb475e7edcc6add94b1ea8182c1e39a9a422e91f6d2318fd7709",
+  "versionCode": 38,
+  "versionName": "0.3.25",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/couch-browser-v0.3.25/Couch-Browser-0.3.25.apk",
+  "sha256": "0d8aaf24844d13b3357a2c08ba0409288d225a82e32f21df6fa199e5a51556f3",
   "signingCertificateSha256": "7eb7949cdc5a9c59610bc9559936247b3800ec862a061530b01c379c1ed0502a",
-  "releaseNotes": "Daily background update checks and manual check/status on both the TV app and web remote. Installation remains a locally confirmed action."
+  "releaseNotes": "Fix Android 9 TV APK certificate lookup by requesting both signing flags. Keep original signer pin, checksum/package/version checks, manual and daily update checks."
 }
