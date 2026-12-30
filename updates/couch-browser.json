@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "app.couchbrowser",
-  "versionCode": 36,
-  "versionName": "0.3.23",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/couch-browser-v0.3.23/Couch-Browser-0.3.23.apk",
-  "sha256": "62009fbfd5810b4df12d2c80196d215f3b61d44f794765c45c820533bf1bb491",
+  "versionCode": 37,
+  "versionName": "0.3.24",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/couch-browser-v0.3.24/Couch-Browser-0.3.24.apk",
+  "sha256": "9ccb4a567adfbb475e7edcc6add94b1ea8182c1e39a9a422e91f6d2318fd7709",
   "signingCertificateSha256": "7eb7949cdc5a9c59610bc9559936247b3800ec862a061530b01c379c1ed0502a",
-  "releaseNotes": "Adds a locally confirmed, checksum- and signature-verified GitHub update checker."
+  "releaseNotes": "Daily background update checks and manual check/status on both the TV app and web remote. Installation remains a locally confirmed action."
 }
