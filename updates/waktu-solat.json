@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "packageName": "com.firdaus.instantwaktusolat",
+  "versionCode": 34,
+  "versionName": "1.14.1",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/waktu-solat-v1.14.1/Waktu-Solat-1.14.1.apk",
+  "sha256": "39dd9f497caca948cd3bcdc14dfaf9ba38dbc34e4ffea0d78c50ef163fedf30e",
+  "signingCertificateSha256": "5c319fb4f92a7e18743e6bf566e9d0a117c736d06c76a148dba3209016fd647f",
+  "releaseNotes": "Adds an optional update check in Settings → About. Prayer alert Iqamat offsets use a themed minus/plus editor. Includes the native Settings redesign and Syuruk and Isyraq alerts. Iqamat remains limited to the five obligatory prayers."
+}
