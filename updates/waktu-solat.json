@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "com.firdaus.instantwaktusolat",
-  "versionCode": 36,
-  "versionName": "1.14.3",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/waktu-solat-v1.14.3/Waktu-Solat-1.14.3.apk",
-  "sha256": "0d1758c69b999c074c6e5de7924c996a039528a947410e77e51ad0e158a2d2a4",
+  "versionCode": 37,
+  "versionName": "1.14.4",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/waktu-solat-v1.14.4/Waktu-Solat-1.14.4.apk",
+  "sha256": "49d9031b22c58879871325b3efdb8c166b5b1c62b3af710f0cd79e9c45d928dc",
   "signingCertificateSha256": "5c319fb4f92a7e18743e6bf566e9d0a117c736d06c76a148dba3209016fd647f",
-  "releaseNotes": "Version-only release to test automatic daily updates. No feature, screen or prayer schedule changes."
+  "releaseNotes": "Optional Redmi Watch 6 prayer zone sync via Gadgetbridge. Choose a paired or connected watch, test the handoff and restore your region with Sync now. Enable Watch sync in Android app settings under Location & zone."
 }
