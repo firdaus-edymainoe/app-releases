@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "app.couchbrowser",
-  "versionCode": 39,
-  "versionName": "0.3.26",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/couch-browser-v0.3.26/Couch-Browser-0.3.26.apk",
-  "sha256": "10e949aa17c0bd7ddafa5c63e815e973faf6de5922a841eacb3c79c36918b0ac",
+  "versionCode": 40,
+  "versionName": "0.3.27",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/couch-browser-v0.3.27/Couch-Browser-0.3.27.apk",
+  "sha256": "86d8767f7ba528a8ff8365c0d258083e4fda94f54211643576230f8d4e29e808",
   "signingCertificateSha256": "7eb7949cdc5a9c59610bc9559936247b3800ec862a061530b01c379c1ed0502a",
-  "releaseNotes": "Update-flow test release for 0.3.25. No functional or security changes; only the version number increased."
+  "releaseNotes": "Confirm and install official signed updates from the web remote. Shows download progress and installer status; Android may still require approval on the TV."
 }
