@@ -2,7 +2,7 @@ name: Publish verified APK
 on:
   push:
     branches: [release-staging]
-    paths: ['staging/package.apk', 'staging/manifest.json']
+    paths: ['staging/package.apk', 'staging/manifest.json', '.github/workflows/publish-apk.yml']
 permissions:
   contents: write
 concurrency:
@@ -66,8 +66,8 @@ jobs:
           sha=hashlib.sha256(apk.read_bytes()).hexdigest()
           assert m['sha256']==sha
           temp=pathlib.Path(os.environ['RUNNER_TEMP'])
-          signers=re.findall(r'Signer #\d+ certificate SHA-256 digest:\s*([0-9a-f]{64})', (temp/'apk-signature.txt').read_text())
-          assert signers==[signer]
+          signers=re.findall(r'^(?:Signer #\d+|V[0-9.]+ Signer(?: #\d+)?:) certificate SHA-256 digest:\s*([0-9a-f]{64})', (temp/'apk-signature.txt').read_text(),re.MULTILINE)
+          assert signers==[signer], 'Unexpected signer or apksigner output format'
           badging=(temp/'apk-badging.txt').read_text().splitlines()[0]
           assert re.match(r"package: name='"+re.escape(package)+r"' versionCode='"+str(m['versionCode'])+r"' versionName='"+re.escape(version)+r"'",badging)
           with zipfile.ZipFile(apk) as z:
