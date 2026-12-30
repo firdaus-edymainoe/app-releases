@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "app.couchbrowser",
-  "versionCode": 38,
-  "versionName": "0.3.25",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/couch-browser-v0.3.25/Couch-Browser-0.3.25.apk",
-  "sha256": "0d8aaf24844d13b3357a2c08ba0409288d225a82e32f21df6fa199e5a51556f3",
+  "versionCode": 39,
+  "versionName": "0.3.26",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/couch-browser-v0.3.26/Couch-Browser-0.3.26.apk",
+  "sha256": "10e949aa17c0bd7ddafa5c63e815e973faf6de5922a841eacb3c79c36918b0ac",
   "signingCertificateSha256": "7eb7949cdc5a9c59610bc9559936247b3800ec862a061530b01c379c1ed0502a",
-  "releaseNotes": "Fix Android 9 TV APK certificate lookup by requesting both signing flags. Keep original signer pin, checksum/package/version checks, manual and daily update checks."
+  "releaseNotes": "Update-flow test release for 0.3.25. No functional or security changes; only the version number increased."
 }
