@@ -2,7 +2,7 @@ name: Publish verified APK
 on:
   push:
     branches: [release-staging]
-    paths: ['staging/package.apk', 'staging/manifest.json', '.github/workflows/publish-apk.yml']
+    paths: ['staging/package.apk', 'staging/package.part.00', 'staging/package.part.01', 'staging/manifest.json', '.github/workflows/publish-apk.yml']
 permissions:
   contents: write
 concurrency:
@@ -23,9 +23,39 @@ jobs:
           git init --quiet "$RUNNER_TEMP/release-inputs"
           cd "$RUNNER_TEMP/release-inputs"
           git fetch --quiet --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
-          git checkout --quiet FETCH_HEAD -- staging/package.apk staging/manifest.json
-          test -f staging/package.apk
-          test -f staging/manifest.json
+          # Retrieve exactly one fixed input layout; never trust file names from a manifest.
+          python3 - <<'PY'
+          import pathlib,subprocess
+          def git(*args): return subprocess.check_output(['git',*args])
+          entries={}
+          for row in git('ls-tree','-z','FETCH_HEAD:staging').split(b'\0'):
+              if not row: continue
+              meta,name=row.split(b'\t',1)
+              mode,kind,oid=meta.decode('ascii').split()
+              assert mode=='100644' and kind=='blob', 'Unexpected staging object type'
+              name=name.decode('ascii')
+              assert name not in entries, 'Duplicate staging path'
+              entries[name]=oid
+          single={'manifest.json','package.apk'}
+          split={'manifest.json','package.part.00','package.part.01'}
+          assert set(entries) in (single,split), 'Unexpected or mixed staging input paths'
+          names=['package.apk'] if set(entries)==single else ['package.part.00','package.part.01']
+          manifest_size=int(git('cat-file','-s',entries['manifest.json']))
+          sizes=[int(git('cat-file','-s',entries[name])) for name in names]
+          assert 1<=manifest_size<=65536, 'Invalid manifest size'
+          assert all(n>0 for n in sizes) and sum(sizes)<=200*1024*1024, 'Invalid APK size'
+          staging=pathlib.Path('staging')
+          staging.mkdir()
+          raw=git('cat-file','blob',entries['manifest.json'])
+          assert len(raw)==manifest_size
+          (staging/'manifest.json').write_bytes(raw)
+          apk=staging/'package.apk'
+          with apk.open('xb') as out:
+              for name in names:
+                  subprocess.run(['git','cat-file','blob',entries[name]],stdout=out,check=True)
+          assert apk.stat().st_size==sum(sizes), 'Reconstructed APK length mismatch'
+          print('Prepared exact staged APK bytes:',apk.stat().st_size)
+          PY
       - name: Verify manifest, APK hash and identity
         shell: bash
         run: |
