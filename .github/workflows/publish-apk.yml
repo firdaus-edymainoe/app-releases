@@ -1,0 +1,110 @@
+name: Publish verified APK
+on:
+  push:
+    branches: [release-staging]
+    paths: ['staging/package.apk', 'staging/manifest.json']
+permissions:
+  contents: write
+concurrency:
+  group: release-publisher
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'firdaus-edymainoe/app-releases'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Retrieve staged public release inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init --quiet "$RUNNER_TEMP/release-inputs"
+          cd "$RUNNER_TEMP/release-inputs"
+          git fetch --quiet --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --quiet FETCH_HEAD -- staging/package.apk staging/manifest.json
+          test -f staging/package.apk
+          test -f staging/manifest.json
+      - name: Verify manifest, APK hash and identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/release-inputs"
+          # The hosted Android SDK is supplied by the GitHub runner image. No build,
+          # source checkout from a private repo, or third-party Action is necessary.
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk"
+          signer_tool="$sdk/build-tools/37.0.0/apksigner"
+          test -x "$signer_tool"
+          aapt="$(dirname "$signer_tool")/aapt"
+          test -x "$aapt"
+          "$signer_tool" verify --print-certs staging/package.apk > "$RUNNER_TEMP/apk-signature.txt"
+          "$aapt" dump badging staging/package.apk > "$RUNNER_TEMP/apk-badging.txt"
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,re,zipfile
+          from urllib.parse import urlsplit
+          m=json.loads(pathlib.Path('staging/manifest.json').read_text())
+          app_pins={
+              'couch-browser': ('app.couchbrowser','7eb7949cdc5a9c59610bc9559936247b3800ec862a061530b01c379c1ed0502a'),
+              'waktu-solat': ('com.firdaus.instantwaktusolat','5c319fb4f92a7e18743e6bf566e9d0a117c736d06c76a148dba3209016fd647f'),
+          }
+          assert type(m['schemaVersion']) is int and m['schemaVersion']==1
+          assert type(m['versionCode']) is int and m['versionCode']>0
+          version=m['versionName']
+          assert isinstance(version,str) and re.fullmatch(r'[A-Za-z0-9._-]{1,100}',version) and version not in ('.','..')
+          u=urlsplit(m['apkUrl'])
+          assert u.scheme=='https' and u.netloc=='github.com' and not u.query and not u.fragment
+          match=re.fullmatch(r'/firdaus-edymainoe/app-releases/releases/download/([a-z-]+)-v([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+\.apk)',u.path)
+          assert match
+          slug,tagversion,asset=match.groups()
+          assert slug in app_pins and tagversion==version
+          package,signer=app_pins[slug]
+          assert m['packageName']==package and m['signingCertificateSha256']==signer
+          apk=pathlib.Path('staging/package.apk')
+          assert 1<=apk.stat().st_size<=200*1024*1024
+          sha=hashlib.sha256(apk.read_bytes()).hexdigest()
+          assert m['sha256']==sha
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          signers=re.findall(r'Signer #\d+ certificate SHA-256 digest:\s*([0-9a-f]{64})', (temp/'apk-signature.txt').read_text())
+          assert signers==[signer]
+          badging=(temp/'apk-badging.txt').read_text().splitlines()[0]
+          assert re.match(r"package: name='"+re.escape(package)+r"' versionCode='"+str(m['versionCode'])+r"' versionName='"+re.escape(version)+r"'",badging)
+          with zipfile.ZipFile(apk) as z:
+              assert z.testzip() is None
+              secret_names=re.compile(r'(?i)(\.jks$|\.keystore$|\.p12$|\.pfx$|id_rsa|\.env$|credentials\.json$|service-account)')
+              patterns=[rb'-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----',rb'(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})',rb'sk-(?:proj-)?[A-Za-z0-9_-]{40,}',rb'(?:AKIA|ASIA)[A-Z0-9]{16}',rb'AIza[0-9A-Za-z_-]{35}']
+              for n in z.namelist():
+                  assert not secret_names.search(n), 'Potential credential filename'
+                  if n.endswith('/') or n.startswith('META-INF/') or n.endswith('.png'): continue
+                  b=z.read(n)
+                  assert not any(re.search(p,b) for p in patterns), 'Potential embedded credential'
+          notes=m.get('releaseNotes','')
+          assert isinstance(notes,str) and len(notes)<=5000
+          (temp/'release-notes.txt').write_text(notes or f'{slug} {version}')
+          with open(os.environ['GITHUB_ENV'],'a') as out:
+              for k,v in dict(TAG=f'{slug}-v{version}',ASSET=asset,SHA=sha,APK_URL=m['apkUrl'],APP=slug,VERSION=version).items():
+                  out.write(f'{k}={v}\n')
+          print('Verified package, signer, version, SHA-256 and credential-pattern scan.')
+          PY
+      - name: Publish immutable APK release asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/release-inputs"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url > /dev/null 2>&1; then
+            # Never upload over a published release. Identical existing bytes
+            # are the only successful idempotent case.
+            echo "Release already exists; verifying the existing public asset."
+          else
+            cp staging/package.apk "$RUNNER_TEMP/$ASSET"
+            gh release create "$TAG" "$RUNNER_TEMP/$ASSET" \
+              --repo "$GITHUB_REPOSITORY" --target main \
+              --title "$APP $VERSION" --notes-file "$RUNNER_TEMP/release-notes.txt" --latest=false
+          fi
+          curl --fail --show-error --silent --location --proto '=https' --proto-redir '=https' \
+            --retry 5 --retry-all-errors --max-time 90 "$APK_URL" -o "$RUNNER_TEMP/verify.apk"
+          printf '%s  %s\n' "$SHA" "$RUNNER_TEMP/verify.apk" | sha256sum --check
+          echo "Verified public download: $APK_URL"
+          # Deliberately do not write the update manifest from this workflow.
+          # The publisher reviews the public asset and then writes the manifest.
