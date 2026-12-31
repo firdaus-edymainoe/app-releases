@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "my.whatif.midnight",
-  "versionCode": 3,
-  "versionName": "1.1.0",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.1.0/What-if-1.1.0.apk",
-  "sha256": "792ade87c8f7a67e00df6194b86d3cf2b4eaf1f06cd7227440efdcf552a187b6",
+  "versionCode": 4,
+  "versionName": "1.2.0",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.2.0/What-if-1.2.0.apk",
+  "sha256": "5190804db784ce9c7fba5039fb0fb735cb994884f97b4450e7d70891feea94ef",
   "signingCertificateSha256": "96fe43358af5867f0d0359a7ce4bf55fd64b858eca5eddfdc0d05686c06fb582",
-  "releaseNotes": "Universal habit tracker: create your own goals and daily actions, check in, see monthly completion, and stay motivated."
+  "releaseNotes": "Personal diary, daily affirmations, Wins calendar, optional Health Connect and meal goals, and Android installer handoff."
 }
