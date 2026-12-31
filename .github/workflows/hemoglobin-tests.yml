@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Hemoglobin GPLv3 https://github.com/G-man3207/Hemoglobin/tree/506cac94305af3e833b25475f85d6232bfd07ac8
+# Blood MIT https://github.com/anomalyco/blood/tree/5e39bf1df33b6f948a10ad29dc8060682bf0233d
+name: Hemoglobin bounded upstream tests
+on:
+  push:
+    branches: ['experiment/hemoglobin-android-v28']
+    paths: ['.github/workflows/hemoglobin-tests.yml']
+permissions: {}
+concurrency:
+  group: hemoglobin-android-v28
+  cancel-in-progress: false
+jobs:
+  upstream:
+    if: github.repository == 'firdaus-edymainoe/app-releases' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Verify upstream and toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir results src tool
+          curl -fsSL --retry 3 https://codeload.github.com/G-man3207/Hemoglobin/tar.gz/506cac94305af3e833b25475f85d6232bfd07ac8 -o engine.tgz
+          curl -fsSL --retry 3 https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-linux-x86_64.tar.gz -o tool.tgz
+          sha256sum -c <<'SUMS'
+          8ecbc58da6de239da85ac5d27dd1ac2bc06683c49fc9d8b682e55ed299eb9e61  engine.tgz
+          48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6  tool.tgz
+          SUMS
+          tar xzf engine.tgz --strip-components=1 -C src
+          tar xzf tool.tgz -C tool
+          export PATH="$PWD/tool:$PATH"
+          { blood --version; nproc; free -m; df -h . /mnt; } | tee results/machine.log
+          cd src
+          test "$(awk -F'"' '/commit: /{print $2}' package.lock | sort -u)" = 5e39bf1df33b6f948a10ad29dc8060682bf0233d
+          sha256sum package.lock > ../pins
+          timeout 150 blood pkg fetch
+          sha256sum -c ../pins
+          if (( $(free -m | awk '/Swap:/{print $2}') < 6144 && $(df -Pm /mnt | awk 'NR==2{print $4}') > 15360 )); then
+            sudo fallocate -l 6G /mnt/hemo.swap
+            sudo chmod 600 /mnt/hemo.swap
+            sudo mkswap -q /mnt/hemo.swap
+            sudo swapon /mnt/hemo.swap
+          fi
+          free -m | tee -a ../results/machine.log
+      - name: Serial native shards
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$PWD/tool:$PATH"
+          cd src
+          deadline=$((SECONDS+2260))
+          failed=0
+          shard(){
+            local label=$1
+            shift
+            local left=$((deadline-SECONDS))
+            if (( left < 60 || $(df -Pm . | awk 'NR==2{print $4}') < 2500 )); then
+              echo "$label not run - time or disk reserve" | tee -a ../results/summary.log
+              failed=1
+              return
+            fi
+            if (( left > 1000 )); then left=1000; fi
+            echo "$label $(date -u) $*" | tee -a ../results/summary.log
+            rc=0
+            sudo prlimit --core=0:unlimited systemd-run --quiet --scope -p MemoryMax=13G --uid="$(id -u)" --gid="$(id -g)" env -i "PATH=$PATH" "HOME=$HOME" LANG=C.UTF-8 BLOOD_JOBS=1 BLOOD_NO_VERDICT_CACHE=1 /usr/bin/time -v -o "../results/$label.time" timeout -k 15s "$left" blood test "$@" --timeout 90 --offline > "../results/$label.log" 2>&1 || rc=$?
+            {
+              echo "exit=$rc"
+              tail -10 "../results/$label.log" | cut -c1-350
+              grep -E 'Elapsed|Maximum resident|Exit status' "../results/$label.time" || true
+              free -m; df -h .
+            } | tee -a ../results/summary.log
+            if (( rc != 0 )); then failed=1; fi
+          }
+          shard coordinator browser profile adblock agent driver
+          shard network net fido
+          shard platform processes system sound
+          shard page engine/page
+          shard web engine/web engine/layout
+          shard language engine/css engine/font engine/js
+          mapfile -t other < <(grep -rl --include='*.blood' '^test "' engine | grep -vE '^engine/(page|web|layout|css|font|js)/' | sort)
+          shard other "${other[@]}"
+          shard interface access plugin ui window user32 desk
+          exit "$failed"
+      - name: Save only test logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: upstream-test-results
+          path: |
+            results/*.log
+            results/*.time
+          retention-days: 5
