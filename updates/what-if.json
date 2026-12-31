@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "my.whatif.midnight",
-  "versionCode": 5,
-  "versionName": "1.2.1",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.2.1/What-if-1.2.1.apk",
-  "sha256": "3df387ca989a59f3c9a68e6fe9e921b58ef6605303edf5f50bdad97a2ff69c1f",
+  "versionCode": 6,
+  "versionName": "1.2.2",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.2.2/What-if-1.2.2.apk",
+  "sha256": "d09c4e4e50c5e628a5869d1ae933b7ff8055dca35d87f7b99caff76f2779ee35",
   "signingCertificateSha256": "96fe43358af5867f0d0359a7ce4bf55fd64b858eca5eddfdc0d05686c06fb582",
-  "releaseNotes": "Daily affirmations now rest in the center of the screen, including with reduced motion."
+  "releaseNotes": "Choose System, Light or Dark in Preferences. The app and diary widgets remember your appearance."
 }
