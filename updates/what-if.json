@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "my.whatif.midnight",
-  "versionCode": 6,
-  "versionName": "1.2.2",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.2.2/What-if-1.2.2.apk",
-  "sha256": "d09c4e4e50c5e628a5869d1ae933b7ff8055dca35d87f7b99caff76f2779ee35",
+  "versionCode": 7,
+  "versionName": "1.2.3",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.2.3/What-if-1.2.3.apk",
+  "sha256": "cf5e41509457b872ae8881572cf3e81b4d40d59299f17d9c88af38793cafb6fd",
   "signingCertificateSha256": "96fe43358af5867f0d0359a7ce4bf55fd64b858eca5eddfdc0d05686c06fb582",
-  "releaseNotes": "Choose System, Light or Dark in Preferences. The app and diary widgets remember your appearance."
+  "releaseNotes": "Your affirmations play on every fresh launch. Resume your diary without replaying them when you switch back."
 }
