@@ -73,14 +73,15 @@ jobs:
           GUARD
           cat >../hook <<'HOOK'
               if found.any({ x => !supported_embedding_policy(x) }) {
-                  let stop = PolicyText { origin: origin.clone(), text: "default-src 'none'; base-uri 'none'; form-action 'none'; x-embedding-stop", reports: false }
+                  let stop = PolicyText { origin: origin.clone(), text: "default-src 'none'; base-uri 'none'; form-action 'none'", reports: false }
                   p.policies.push(Policy.read(stop.clone()))
                   p.dom.guards_styles = true
-                  p.out.push(.Policies([stop]))
+                  p.embedding_blocked = true
                   return
               }
           HOOK
           sed -i '/let found = policies_in(headers, origin)/r ../hook' engine/page/policy.blood
+          sed -i '/pub struct Page {$/a\    pub embedding_blocked: bool = false' engine/page/page.blood
           cat >workspace.blood <<'BLOOD'
           Workspace {
               toolchain: "0.0.28"
@@ -188,11 +189,9 @@ jobs:
                   }
                   for sleeper in move std.mem.take(mut p.near.sleepers) { p.woken((move sleeper).wake()) }
                   for item in move std.mem.take(mut p.near.unread) { item.read(); p.has_read(move item) }
-                  for event in p.out {
-                      if event is .Policies(list) && list.any({ x => x.text.contains("x-embedding-stop") && !x.reports }) {
-                          say(12,0,"Unsupported CSP policy")
-                          return 0
-                      }
+                  if p.embedding_blocked {
+                      say(12,0,"Unsupported CSP policy")
+                      return 0
                   }
                   for m in move std.mem.take(mut p.out) {
                       if m is .From(number) { by = number; continue }
@@ -292,7 +291,7 @@ jobs:
           BLOOD
           actual=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
           echo "Workspace digest $actual"
-          test "$actual" = ed1d39b2693e9535f0a42757bd26373d698d7b35f89866683a0dca799b304fb6
+          test "$actual" = 013884d17e7879a1a17831d3763d3d316ffa8ee64bffb037faf65c40241c7e24
       - name: Build full page engine for Android API 28
         shell: bash
         run: |
