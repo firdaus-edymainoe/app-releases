@@ -1,0 +1,154 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Experimental bridge and recipe under GNU GPL v3, 2026-12-31.
+# Hemoglobin (GPLv3) corresponding source and notices:
+# https://github.com/G-man3207/Hemoglobin/tree/506cac94305af3e833b25475f85d6232bfd07ac8
+# https://www.gnu.org/licenses/gpl-3.0.txt
+# Blood dependencies (MIT, Anomaly) pinned below. Omit tests and use local dependencies.
+name: Hemoglobin Android ARM64 experiment
+on:
+  push:
+    branches: ['experiment/hemoglobin-android-v28']
+    paths: ['.github/workflows/hemoglobin-android-v28.yml']
+permissions: {}
+concurrency:
+  group: hemoglobin-android-v28
+  cancel-in-progress: false
+jobs:
+  engine:
+    if: github.repository == 'firdaus-edymainoe/app-releases' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BLOOD_JOBS: '1'
+      BLOOD_QUERY_PROFILE: '1'
+      NDK: '27.3.13750724'
+    steps:
+      - name: Prepare pinned public sources without checking out the repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out tool src/{android_renderer,vendor}
+          { uname -sm; nproc; free -m; df -h .; } | tee out/resources.log
+          test "$(uname -m)" = x86_64
+          if [[ ! -x "$ANDROID_HOME/ndk/$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK"
+          fi
+          grep -F "$NDK" "$ANDROID_HOME/ndk/$NDK/source.properties"
+          curl -fsSL --retry 3 https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-x86_64.tar.gz -o tool.tgz
+          curl -fsSL --retry 3 https://codeload.github.com/G-man3207/Hemoglobin/tar.gz/506cac94305af3e833b25475f85d6232bfd07ac8 -o engine.tgz
+          curl -fsSL --retry 3 https://codeload.github.com/anomalyco/blood/tar.gz/5e39bf1df33b6f948a10ad29dc8060682bf0233d -o deps.tgz
+          sha256sum -c <<'SUMS'
+          6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b  tool.tgz
+          8ecbc58da6de239da85ac5d27dd1ac2bc06683c49fc9d8b682e55ed299eb9e61  engine.tgz
+          36fb208d58bd6f8c749ca3d540fd16a3fa39a9d50f78456350c7fe72bf13f6ac  deps.tgz
+          SUMS
+          tar xzf tool.tgz -C tool
+          tool/blood --version
+          tar xzf engine.tgz -C src --strip-components=1 Hemoglobin-506cac94305af3e833b25475f85d6232bfd07ac8/{engine,LICENSE,HYPHENS-LICENSE.txt,UNICODE-LICENSE.txt}
+          tar xzf deps.tgz blood-5e39bf1df33b6f948a10ad29dc8060682bf0233d/{pkg/brotli,pkg/image,LICENSE}
+          cp -r blood-*/pkg/{brotli,image} blood-*/LICENSE src/vendor/
+          cd src
+          find engine vendor -name '*tests.blood' -delete
+          sed -i 's/, source: .Blood//g' engine/package.blood
+          sed -i '/test_deps:/d' vendor/image/package.blood
+          cat >workspace.blood <<'BLOOD'
+          Workspace {
+              toolchain: "0.0.28"
+              members: ["engine", "android_renderer", "vendor/brotli", "vendor/image"]
+          }
+          BLOOD
+          cat >package.lock <<'BLOOD'
+          Lock {
+            deps: []
+          }
+          BLOOD
+          cat >android_renderer/main.blood <<'BLOOD'
+          /// Minimal host-side contract for the Android renderer. It deliberately does not
+          /// import the desktop Lab's network, video, worker, font or compositor harness.
+          namespace android_renderer
+
+          pub fn main() -> u8 { 0 }
+
+          @export("couch_native_page_check")
+          pub fn couch_native_page_check() -> i32 {
+              let p = page.Page.new()
+              let now = 1.0e12
+              let view = page.View { width: 360.0, height: 640.0, scale: 1.0, dark: false, reduced_motion: false, touch: true }
+              let address = "https://android.invalid/"
+              p.hear(.Start { view, seed: [1, 2, 3], picture: .None, around: .None }, now)
+              p.hear(.Open(page.Opening { url: address.clone(), local_shelf: "local", session_shelf: "session", ..page.Opening.blank() }), now)
+              p.hear(.Head(page.Head { id: 0, url: address.clone(), redirected: false, status: 200, status_text: "OK", headers: [("content-type", "text/html")], visibility: .Basic }), now)
+              p.hear(.Body { id: 0, data: std.bytes.of_str("<!doctype html><title>Couch boundary</title><p id='result'>start</p><script>document.querySelector('#result').textContent='done'; console.log('ANDROID DOM ' + document.querySelector('#result').textContent)</script>"), done: true }, now)
+              let saw_script = false
+              let saw_title = false
+              let loaded = false
+              for i in 0..20000 {
+                  let status = p.work(now)
+                  for m in move std.mem.take(mut p.out) {
+                      match m {
+                          .Console(msg) => { if msg.text == "ANDROID DOM done" { saw_script = true } }
+                          .Title(title) => { if title == "Couch boundary" { saw_title = true } }
+                          .Reached(.Loaded) => { loaded = true }
+                          .Fetch(r) => { p.hear(.Failed { id: r.id, message: "fixture denies external requests" }, now) }
+                          _ => {}
+                      }
+                  }
+                  if saw_script && saw_title && loaded { break }
+                  match status {
+                      .Busy => { now += 0.05 }
+                      .Idle(due) => { now = now.max(due ?? (now + 1.0)) }
+                  }
+                  if i == 19999 { break }
+              }
+              if saw_script && saw_title && loaded { return 1 }
+              0
+          }
+          BLOOD
+          cat >android_renderer/package.blood <<'BLOOD'
+          Package {
+              name: "android_renderer"
+              entry: "android_renderer.main"
+              caps: []
+              deps: [Dep { name: "engine", caps: [] }]
+              ffi: Ffi { symbols: ["couch_native_page_check"] }
+          }
+          BLOOD
+          actual=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+          echo "Workspace digest $actual"
+          test "$actual" = 7765800fce5b3e1754ad46402d3149cee52c02333c98f8a9f87bf56f1cdfa101
+      - name: Build full page engine for Android API 28
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK"
+          export BLOOD_CC="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          root=$PWD
+          cd src
+          (while sleep 30; do date -u; free -m; df -h .; done) | tee -a ../out/resources.log &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          /usr/bin/time -v -o ../out/time.log timeout -k 15s 39m "$root/tool/blood" --db "$RUNNER_TEMP/engine-db" build android_renderer.main --target android-arm64 --emit cdylib --opt 0 --lto off --offline --emit-header ../engine.h -o ../engine.so 2>&1 | tee ../out/build.log
+          readelf -h -d -W --dyn-syms ../engine.so > ../out/elf.log
+          grep 'Machine:.*AArch64' ../out/elf.log
+          grep 'GLOBAL.*DEFAULT.*couch_native_page_check' ../out/elf.log
+          test -s ../engine.h
+          mv ../engine.so ../engine.h ../out/
+          cd ../out
+          sha256sum engine.so engine.h | tee SHA256SUMS
+      - name: Report resource usage
+        if: always()
+        run: |
+          free -m
+          df -h .
+          if test -f out/time.log; then cat out/time.log; fi
+      - name: Store engine outputs and logs for review
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hemoglobin-android-arm64
+          path: |
+            out/*.log
+            out/engine.so
+            out/engine.h
+            out/SHA256SUMS
+          retention-days: 3
