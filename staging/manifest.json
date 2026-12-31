@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "my.whatif.midnight",
-  "versionCode": 7,
-  "versionName": "1.2.3",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.2.3/What-if-1.2.3.apk",
-  "sha256": "cf5e41509457b872ae8881572cf3e81b4d40d59299f17d9c88af38793cafb6fd",
+  "versionCode": 8,
+  "versionName": "1.2.4",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.2.4/What-if-1.2.4.apk",
+  "sha256": "52220bb9ac3959af636a57b292db0696c79708a291ab9d88a711b3a0fcd86530",
   "signingCertificateSha256": "96fe43358af5867f0d0359a7ce4bf55fd64b858eca5eddfdc0d05686c06fb582",
-  "releaseNotes": "Your affirmations play on every fresh launch. Resume your diary without replaying them when you switch back."
+  "releaseNotes": "A smoother dawn and a miniature diary for your home screen. Both widget sizes show your reason, daily progress and next small action."
 }
