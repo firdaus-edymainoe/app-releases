@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "packageName": "com.firdaus.instantwaktusolat",
-  "versionCode": 39,
-  "versionName": "1.14.6",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/waktu-solat-v1.14.6/Waktu-Solat-1.14.6.apk",
-  "sha256": "c75cd1cf1658a56e1e28f87f597994e7ad3609f19f214e7e97dbf3b20b086173",
-  "signingCertificateSha256": "5c319fb4f92a7e18743e6bf566e9d0a117c736d06c76a148dba3209016fd647f",
-  "releaseNotes": "Version-only release to test the launch update prompt. No feature or design changes."
+  "packageName": "my.whatif.midnight",
+  "versionCode": 1,
+  "versionName": "1.0.0",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.0.0/What-if-1.0.0.apk",
+  "sha256": "e6bda63c2e4546159645e4cb7a421626a703157766fd1a358586ce0a5d1aba2e",
+  "signingCertificateSha256": "96fe43358af5867f0d0359a7ce4bf55fd64b858eca5eddfdc0d05686c06fb582",
+  "releaseNotes": "First release of What if. Personal daily mission, Malaysian prayer schedule, walk and meal journal, weekly timetable, reflections and home screen widgets."
 }
