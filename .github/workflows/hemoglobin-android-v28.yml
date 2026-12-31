@@ -63,45 +63,133 @@ jobs:
           }
           BLOOD
           cat >android_renderer/main.blood <<'BLOOD'
-          /// Minimal host-side contract for the Android renderer. It deliberately does not
-          /// import the desktop Lab's network, video, worker, font or compositor harness.
+          // SPDX-License-Identifier: GPL-3.0-only
+          // Android stream adapter for Hemoglobin. One page per isolated worker.
           namespace android_renderer
 
           pub fn main() -> u8 { 0 }
 
-          @export("couch_native_page_check")
-          pub fn couch_native_page_check() -> i32 {
+          extern service Wire {
+              fn init(fd: i32) = "wire_init"
+              fn clock() -> f64 = "wire_time"
+              fn next(wait: i32) -> i32 = "wire_next"
+              fn arg(index: u32) -> u32 = "wire_arg"
+              fn read(@ptr mut data: [u8], count: u64) -> i32 = "wire_read"
+              fn post(op: u32, a: u32, b: u32, c: u32, d: u32, @ptr data: [u8], count: u64) = "wire_post"
+              fn pixels(w: u32, h: u32, @ptr data: [u32], count: u64) = "wire_image"
+          }
+
+          priv fn say(op: u32, id: u32, data: str) needs { Wire } {
+              Wire.post(op, id, 0, 0, 0, data, data.len())
+          }
+
+          priv fn viewport(w: u32, h: u32) -> page.View {
+              page.View { width: w.to_f32(), height: h.to_f32(), scale: 1.0, dark: false, reduced_motion: false, touch: true }
+          }
+
+          priv fn blank(w: u32, h: u32) -> paint.Bitmap {
+              paint.Bitmap { width: w, height: h, pixels: Vec.filled<u32>(w.to_u64() * h.to_u64(), 0xffffffff), opaque: true }
+          }
+
+          @export("page_stream")
+          pub fn page_stream(fd: i32) -> i32 needs { Wire } {
+              Wire.init(fd)
               let p = page.Page.new()
-              let now = 1.0e12
-              let view = page.View { width: 360.0, height: 640.0, scale: 1.0, dark: false, reduced_motion: false, touch: true }
-              let address = "https://android.invalid/"
-              p.hear(.Start { view, seed: [1, 2, 3], picture: .None, around: .None }, now)
-              p.hear(.Open(page.Opening { url: address.clone(), local_shelf: "local", session_shelf: "session", ..page.Opening.blank() }), now)
-              p.hear(.Head(page.Head { id: 0, url: address.clone(), redirected: false, status: 200, status_text: "OK", headers: [("content-type", "text/html")], visibility: .Basic }), now)
-              p.hear(.Body { id: 0, data: std.bytes.of_str("<!doctype html><title>Couch boundary</title><p id='result'>start</p><script>document.querySelector('#result').textContent='done'; console.log('ANDROID DOM ' + document.querySelector('#result').textContent)</script>"), done: true }, now)
-              let saw_script = false
-              let saw_title = false
-              let loaded = false
-              for i in 0..20000 {
+              let wait: i32 = 500
+              let image = blank(1, 1)
+              let started = false
+              let address = ""
+              let by: u32 = 0
+              loop {
+                  let op = Wire.next(wait)
+                  if op < 0 { return 0 }
+                  let now = Wire.clock()
+                  if op > 0 {
+                      let a = Wire.arg(1)
+                      let b = Wire.arg(2)
+                      let c = Wire.arg(3)
+                      let len = Wire.arg(5).to_u64()
+                      let bytes = Vec.filled<u8>(len, 0)
+                      if len > 0 && Wire.read(mut bytes, len) == 0 { return -1 }
+                      if op == 1 || op == 9 {
+                          if a == 0 || b == 0 || a > 1536 || b > 1536 { return -2 }
+                          image = blank(a,b)
+                      }
+                      if op == 1 && !started {
+                          started = true
+                          address = std.text.from_utf8_lossy(bytes)
+                          p.hear(.Start { view: viewport(a,b), seed: [1,2,3], picture: .Frames, around: .None }, now)
+                          p.hear(.Open(page.Opening { url: address.clone(), local_shelf: "local", session_shelf: "session", ..page.Opening.blank() }), now)
+                      } else if !started { return -3 }
+                      else if op == 2 { address = std.text.from_utf8_lossy(bytes) }
+                      else if op == 3 {
+                          p.hear(.Head(page.Head { id: a, url: address.clone(), redirected: false, status: 200, status_text: "OK", headers: [("content-type", std.text.from_utf8_lossy(bytes))], visibility: .Basic }), now)
+                      } else if op == 4 { p.hear(.Body { id: a, data: move bytes, done: true }, now) }
+                      else if op == 5 { p.hear(.Failed { id: a, message: "Unavailable" }, now) }
+                      else if op == 6 {
+                          let m = page.Mouse { kind: .Move, x: a.to_f32(), y: b.to_f32(), button: 0, buttons: 0, clicks: 1, mods: 0 }
+                          p.hear(.Mouse(m.clone()),now)
+                          p.hear(.Mouse(page.Mouse { kind: .Down, buttons: 1, ..m.clone() }),now)
+                          p.hear(.Mouse(page.Mouse { kind: .Up, ..m }),now)
+                      } else if op == 7 {
+                          p.hear(.Wheel { x: a.to_f32(), y: b.to_f32(), dx: 0.0, dy: c.to_f32() - 32768.0, mods: 0 },now)
+                      } else if op == 8 { p.hear(.Compose { text: std.text.from_utf8_lossy(bytes), at: len.to_u32(), done: true },now) }
+                      else if op == 9 { p.hear(.Resize(viewport(a,b)),now) }
+                      else if op == 10 { p.hear(.Shown(a != 0),now) }
+                      else if op == 11 {
+                          let key = std.text.from_utf8_lossy(bytes)
+                          let k = page.KeyPress { down: true, key: key.clone(), code: key.clone(), text: "", mods: 0, repeat: false }
+                          p.hear(.Key(k.clone()),now)
+                          p.hear(.Key(page.KeyPress { down: false, ..k }),now)
+                      } else if op == 12 { p.hear(.Font { id: a, data: move bytes, like: .None, lacks: .None },now) }
+                      else if op == 13 { return 1 }
+                  }
+                  if !started { continue }
                   let status = p.work(now)
+                  let bands = p.take_bands()
+                  if !bands.is_empty() {
+                      for band in mut bands { p.paint_band(mut band) }
+                      p.join_bands(move bands)
+                  }
+                  for sleeper in move std.mem.take(mut p.near.sleepers) { p.woken((move sleeper).wake()) }
+                  for item in move std.mem.take(mut p.near.unread) { item.read(); p.has_read(move item) }
                   for m in move std.mem.take(mut p.out) {
+                      if m is .From(number) { by = number; continue }
+                      if by != 0 { continue }
                       match m {
-                          .Console(msg) => { if msg.text == "ANDROID DOM done" { saw_script = true } }
-                          .Title(title) => { if title == "Couch boundary" { saw_title = true } }
-                          .Reached(.Loaded) => { loaded = true }
-                          .Fetch(r) => { p.hear(.Failed { id: r.id, message: "fixture denies external requests" }, now) }
+                          .Frame { x,y,width,height } => {
+                              if x + width <= image.width && y + height <= image.height && p.of_number(0).has_pixels(x,y,width,height) {
+                                  let (bitmap,left,top) = p.of_number(0).painted_at(x,y,width,height)
+                                  for j in y..y+height {
+                                      let from = (j-top).to_u64()*bitmap.width.to_u64()+(x-left).to_u64()
+                                      let to = j.to_u64()*image.width.to_u64()+x.to_u64()
+                                      for i in 0..width.to_u64() { image.pixels[to+i] = bitmap.pixels[from+i] }
+                                  }
+                              }
+                          }
+                          .Shift { x,y,but, .. } => {
+                              let kept = [paint.Area { x0: r.x.to_i32(), y0: r.y.to_i32(), x1: (r.x+r.width).to_i32(), y1: (r.y+r.height).to_i32() } for r in but]
+                              image.shift(x,y,kept)
+                          }
+                          .Painted => Wire.pixels(image.width,image.height,image.pixels,image.pixels.len())
+                          .Fetch(r) => { if r.method == "GET" { say(2,r.id,r.url) } else { say(2,r.id,"") } }
+                          .Navigate(n) => { if n.method == "GET" { say(3,if n.by_hand { 1 } else { 0 },n.url) } }
+                          .Title(t) => say(4,0,t)
+                          .Font { id, .. } => say(5,id,"")
+                          .Reached(.Loaded) => say(6,0,"")
+                          .Sound { id, rate, volume, samples, .. } => Wire.post(7,id,rate,(volume.max(0.0).min(1.0)*1000.0).to_u32(),0,samples,samples.len())
+                          .Silence(id) => say(8,id,"")
+                          .History { url, .. } => say(9,0,url)
+                          .Go(n) => { if n < 0 { say(10,0,"") } }
+                          .Console(msg) => say(11,0,msg.text)
                           _ => {}
                       }
                   }
-                  if saw_script && saw_title && loaded { break }
-                  match status {
-                      .Busy => { now += 0.05 }
-                      .Idle(due) => { now = now.max(due ?? (now + 1.0)) }
+                  wait = match status {
+                      .Busy => 0
+                      .Idle(due) => ((due ?? (now+500.0))-now).max(1.0).min(500.0).to_i32()
                   }
-                  if i == 19999 { break }
               }
-              if saw_script && saw_title && loaded { return 1 }
-              0
           }
           BLOOD
           cat >android_renderer/package.blood <<'BLOOD'
@@ -110,12 +198,60 @@ jobs:
               entry: "android_renderer.main"
               caps: []
               deps: [Dep { name: "engine", caps: [] }]
-              ffi: Ffi { symbols: ["couch_native_page_check"] }
+              ffi: Ffi {
+                  symbols: ["page_stream", "wire_init", "wire_time", "wire_next", "wire_arg", "wire_read", "wire_post", "wire_image"]
+                  common: Link { c_sources: ["wire.c"] }
+              }
+          }
+          BLOOD
+          cat >android_renderer/wire.c <<'BLOOD'
+          // SPDX-License-Identifier: GPL-3.0-only
+          // Local, dedicated connected stream. Six little-endian 32-bit words and payload.
+          #include <stdint.h>
+          #include <poll.h>
+          #include <sys/socket.h>
+          #include <time.h>
+          #include <errno.h>
+          static _Thread_local int sock=-1;
+          static _Thread_local uint32_t msg[6];
+          static int io(void*ptr,size_t n,int write_mode){
+           char*p=ptr;
+           while(n){
+            ssize_t k=write_mode?send(sock,p,n,MSG_NOSIGNAL):recv(sock,p,n,0);
+            if(k<0&&errno==EINTR)continue;
+            if(k<=0){sock=-1;return 0;}
+            p+=k;n-=k;
+           }
+           return 1;
+          }
+          void wire_init(int fd){sock=fd;}
+          double wire_time(void){
+           struct timespec ts;clock_gettime(CLOCK_REALTIME,&ts);
+           return ts.tv_sec*1000.0+ts.tv_nsec/1000000.0;
+          }
+          int wire_next(int timeout){
+           if(sock<0)return -1;
+           struct pollfd d={sock,POLLIN,0};
+           int n=poll(&d,1,timeout);
+           if(n<0&&errno==EINTR)return 0;
+           if(n<=0)return n;
+           if(!io(msg,sizeof msg,0)||msg[5]>8388608||msg[0]>32||!msg[0])return -1;
+           return msg[0];
+          }
+          uint32_t wire_arg(uint32_t n){return n<6?msg[n]:0;}
+          int wire_read(uint8_t *p,uint64_t n){return n==msg[5]&&io(p,n,0);}
+          void wire_post(uint32_t op,uint32_t a,uint32_t b,uint32_t c,uint32_t d,const uint8_t*p,uint64_t n){
+           if(n>16777216){sock=-1;return;}
+           uint32_t h[]={op,a,b,c,d,(uint32_t)n};
+           if(io(h,sizeof h,1))io((void*)p,n,1);
+          }
+          void wire_image(uint32_t w,uint32_t h,const uint32_t*p,uint64_t n){
+           if(w<=1536&&h<=1536&&w*h==n)wire_post(1,w,h,0,0,(const uint8_t*)p,n*4);
           }
           BLOOD
           actual=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
           echo "Workspace digest $actual"
-          test "$actual" = 7765800fce5b3e1754ad46402d3149cee52c02333c98f8a9f87bf56f1cdfa101
+          test "$actual" = 0f6740b03dc95e4874a4cb63edff4d1e29f9f2c68270860e7be6cf3feb8be31c
       - name: Build full page engine for Android API 28
         shell: bash
         run: |
@@ -130,7 +266,7 @@ jobs:
           /usr/bin/time -v -o ../out/time.log timeout -k 15s 39m "$root/tool/blood" --db "$RUNNER_TEMP/engine-db" build android_renderer.main --target android-arm64 --emit cdylib --opt 0 --lto off --offline --emit-header ../engine.h -o ../engine.so 2>&1 | tee ../out/build.log
           readelf -h -d -W --dyn-syms ../engine.so > ../out/elf.log
           grep 'Machine:.*AArch64' ../out/elf.log
-          grep 'GLOBAL.*DEFAULT.*couch_native_page_check' ../out/elf.log
+          grep 'GLOBAL.*DEFAULT.*page_stream' ../out/elf.log
           test -s ../engine.h
           mv ../engine.so ../engine.h ../out/
           cd ../out
