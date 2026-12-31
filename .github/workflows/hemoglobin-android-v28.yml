@@ -51,6 +51,36 @@ jobs:
           find engine vendor -name '*tests.blood' -delete
           sed -i 's/, source: .Blood//g' engine/package.blood
           sed -i '/test_deps:/d' vendor/image/package.blood
+          cat >>engine/page/policy.blood <<'GUARD'
+          
+          // Android embedding, GPL-3.0-only. No child browsing contexts or redirected requests.
+          // Keep source matching in the engine. Reject policies outside this embedding's profile.
+          priv fn supported_embedding_policy(x: PolicyText) -> bool {
+              if x.reports { return true }
+              if std.bytes.of_str(x.text).any({ c => c > 126 || c < 32 && c != 9 }) { return false }
+              for part in x.text.split(";") {
+                  let words = part.split_whitespace()
+                  if words.is_empty() { continue }
+                  let name = words[0].ascii_lower_str()
+                  if !(name is "default-src" | "script-src" | "script-src-elem" | "script-src-attr" | "style-src" | "style-src-elem" | "style-src-attr" | "img-src" | "media-src" | "font-src" | "connect-src" | "frame-src" | "frame-ancestors" | "child-src" | "worker-src" | "object-src" | "base-uri" | "form-action") { return false }
+                  for i in 1..words.len() {
+                      let s = words[i].ascii_lower_str()
+                      if !(s is "'none'" | "'self'" | "'unsafe-inline'" | "'unsafe-eval'" | "https:" | "data:" | "blob:" | "*") { return false }
+                  }
+              }
+              true
+          }
+          GUARD
+          cat >../hook <<'HOOK'
+              if found.any({ x => !supported_embedding_policy(x) }) {
+                  let stop = PolicyText { origin: origin.clone(), text: "default-src 'none'; base-uri 'none'; form-action 'none'; x-embedding-stop", reports: false }
+                  p.policies.push(Policy.read(stop.clone()))
+                  p.dom.guards_styles = true
+                  p.out.push(.Policies([stop]))
+                  return
+              }
+          HOOK
+          sed -i '/let found = policies_in(headers, origin)/r ../hook' engine/page/policy.blood
           cat >workspace.blood <<'BLOOD'
           Workspace {
               toolchain: "0.0.28"
@@ -97,6 +127,7 @@ jobs:
               let p = page.Page.new()
               let wait: i32 = 500
               let image = blank(1, 1)
+              let headers: Vec<(str, str)> = []
               let started = false
               let address = ""
               let by: u32 = 0
@@ -122,8 +153,12 @@ jobs:
                           p.hear(.Open(page.Opening { url: address.clone(), local_shelf: "local", session_shelf: "session", ..page.Opening.blank() }), now)
                       } else if !started { return -3 }
                       else if op == 2 { address = std.text.from_utf8_lossy(bytes) }
-                      else if op == 3 {
-                          p.hear(.Head(page.Head { id: a, url: address.clone(), redirected: false, status: 200, status_text: "OK", headers: [("content-type", std.text.from_utf8_lossy(bytes))], visibility: .Basic }), now)
+                      else if op == 14 || op == 15 {
+                          let name = if op == 14 { "content-security-policy" } else { "content-security-policy-report-only" }
+                          headers.push((name, std.text.from_utf8_lossy(bytes)))
+                      } else if op == 3 {
+                          headers.push(("content-type", std.text.from_utf8_lossy(bytes)))
+                          p.hear(.Head(page.Head { id: a, url: address.clone(), redirected: false, status: 200, status_text: "OK", headers: std.mem.take(mut headers), visibility: .Basic }), now)
                       } else if op == 4 { p.hear(.Body { id: a, data: move bytes, done: true }, now) }
                       else if op == 5 { p.hear(.Failed { id: a, message: "Unavailable" }, now) }
                       else if op == 6 {
@@ -153,6 +188,12 @@ jobs:
                   }
                   for sleeper in move std.mem.take(mut p.near.sleepers) { p.woken((move sleeper).wake()) }
                   for item in move std.mem.take(mut p.near.unread) { item.read(); p.has_read(move item) }
+                  for event in p.out {
+                      if event is .Policies(list) && list.any({ x => x.text.contains("x-embedding-stop") && !x.reports }) {
+                          say(12,0,"Unsupported CSP policy")
+                          return 0
+                      }
+                  }
                   for m in move std.mem.take(mut p.out) {
                       if m is .From(number) { by = number; continue }
                       if by != 0 { continue }
@@ -251,7 +292,7 @@ jobs:
           BLOOD
           actual=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
           echo "Workspace digest $actual"
-          test "$actual" = 0f6740b03dc95e4874a4cb63edff4d1e29f9f2c68270860e7be6cf3feb8be31c
+          test "$actual" = ed1d39b2693e9535f0a42757bd26373d698d7b35f89866683a0dca799b304fb6
       - name: Build full page engine for Android API 28
         shell: bash
         run: |
