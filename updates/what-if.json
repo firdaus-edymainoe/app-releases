@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "my.whatif.midnight",
-  "versionCode": 8,
-  "versionName": "1.2.4",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.2.4/What-if-1.2.4.apk",
-  "sha256": "52220bb9ac3959af636a57b292db0696c79708a291ab9d88a711b3a0fcd86530",
+  "versionCode": 9,
+  "versionName": "1.2.5",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.2.5/What-if-1.2.5.apk",
+  "sha256": "437dc88db67dc8620b365e13de9108061ed6773e2bd859340b439b8e2157a1fb",
   "signingCertificateSha256": "96fe43358af5867f0d0359a7ce4bf55fd64b858eca5eddfdc0d05686c06fb582",
-  "releaseNotes": "A smoother dawn and a miniature diary for your home screen. Both widget sizes show your reason, daily progress and next small action."
+  "releaseNotes": "Both diary widgets now gently cycle through your reason and affirmations on supported launchers. Reduce motion keeps them still."
 }
