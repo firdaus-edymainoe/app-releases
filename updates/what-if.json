@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "my.whatif.midnight",
-  "versionCode": 4,
-  "versionName": "1.2.0",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.2.0/What-if-1.2.0.apk",
-  "sha256": "5190804db784ce9c7fba5039fb0fb735cb994884f97b4450e7d70891feea94ef",
+  "versionCode": 5,
+  "versionName": "1.2.1",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.2.1/What-if-1.2.1.apk",
+  "sha256": "3df387ca989a59f3c9a68e6fe9e921b58ef6605303edf5f50bdad97a2ff69c1f",
   "signingCertificateSha256": "96fe43358af5867f0d0359a7ce4bf55fd64b858eca5eddfdc0d05686c06fb582",
-  "releaseNotes": "Personal diary, daily affirmations, Wins calendar, optional Health Connect and meal goals, and Android installer handoff."
+  "releaseNotes": "Daily affirmations now rest in the center of the screen, including with reduced motion."
 }
