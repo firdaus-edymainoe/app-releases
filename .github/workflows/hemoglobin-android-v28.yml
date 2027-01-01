@@ -132,7 +132,7 @@ jobs:
           }
 
           priv fn request(r: page.Request) needs { Wire } {
-              if !r.lent.is_empty() || r.streams || r.asks || r.keepalive || r.prefetch || !r.integrity.is_empty() || r.headers.len() > 32 || r.body.len() > 262144 || r.url.len() > 4096 || r.method.len() > 12 {
+              if !r.lent.is_empty() || r.streams || r.asks || r.keepalive || r.prefetch || r.integrity.len() > 4096 || r.rules.len() > 32 || r.headers.len() > 32 || r.body.len() > 262144 || r.url.len() > 4096 || r.method.len() > 12 {
                   say(2,r.id,"")
                   return
               }
@@ -162,8 +162,21 @@ jobs:
               let policy = if r.rules.is_empty() { "open" } else { "bound" }
               let kind = if r.is_module { "module" } else { "classic" }
               for (k,v) in r.headers { if k.len() > 128 || v.len() > 8192 { say(2,r.id,""); return } }
-              say(13,r.id,"v2 $purpose $mode $credentials $redirect $cache $policy $kind")
+              let checks: Vec<str> = []
+              let budget: u64 = 0
+              for rule in r.rules {
+                  let list = std.text.join(rule.sources," ")
+                  budget += list.len() + rule.origin.len()
+                  if rule.origin.len() > 4096 || list.len() > 8192 || budget > 32768 { say(2,r.id,""); return }
+                  checks.push(move list)
+              }
+              say(13,r.id,"v3 $purpose $mode $credentials $redirect $cache $policy $kind")
               say(14,r.id,r.method)
+              say(24,r.id,r.integrity)
+              for i in 0..r.rules.len() {
+                  say(25,r.id,r.rules[i].origin)
+                  say(26,r.id,checks[i])
+              }
               for (k,v) in r.headers { say(15,r.id,k); say(16,r.id,v) }
               Wire.post(17,r.id,0,0,0,r.body,r.body.len())
               say(2,r.id,r.url)
@@ -326,7 +339,7 @@ jobs:
                               if child.kind == .Frame && child.near == 0 && frame_id == 0 && child.url == "about:srcdoc" && child.sandbox.is_none() && child.source is .Some(src) && src.lent.is_empty() && src.data.len() <= 524288 && child.view.width <= 1536.0 && child.view.height <= 1536.0 {
                                   frame_id = child.id
                                   inline_document(mut p, child, owner, now, frame_seed)
-                              } else if child.kind == .Worker && !child.shared && !child.module && workers.is_empty() && child.url.starts_with("blob:$owner/") && child.source is .Some(code) && code.lent.is_empty() && code.data.len() <= 524288 && (code.type is "text/javascript" | "application/javascript") {
+                              } else if child.kind == .Worker && !child.shared && !child.module && workers.is_empty() && child.url.starts_with("blob:$owner/") && child.source is .Some(code) && code.lent.is_empty() && code.data.len() <= 524288 && (code.type is "text/javascript" | "application/javascript" | "text/javascript;charset=utf-8") {
                                   worker_id = child.id
                                   workers.push(page.Page.new())
                                   start_worker(mut workers[0],child,owner,now,worker_seed,p.policy_texts())
@@ -448,7 +461,7 @@ jobs:
           BLOOD
           actual=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
           echo "Workspace digest $actual"
-          test "$actual" = 9353c2397490b6462c225029b7de179e6772fb05fd351c1edb3a0afd3cc91b18
+          test "$actual" = da3edd04c0b5daf911df47e041d13d732b60c4b7d56cb4e7b5201f6c2e4c083e
       - name: Build full page engine for Android API 28
         shell: bash
         run: |
