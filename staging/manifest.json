@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "my.whatif.midnight",
-  "versionCode": 12,
-  "versionName": "1.5.0",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.5.0/What-if-1.5.0.apk",
-  "sha256": "8cfa87d11aa6b87e5c13ecfc2e0f0c95c106a8eee29c71ccf9122cd86078129c",
+  "versionCode": 13,
+  "versionName": "1.5.1",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.5.1/What-if-1.5.1.apk",
+  "sha256": "cc4aa813409858ab7f75ae401890ea772417ee0c528dfdd69525eee839a1e953",
   "signingCertificateSha256": "96fe43358af5867f0d0359a7ce4bf55fd64b858eca5eddfdc0d05686c06fb582",
-  "releaseNotes": "Skyfall adds an animated sunrise, automatic affirmations with a one-tap skip, updated diary and health cards, and smoother floating navigation."
+  "releaseNotes": "Lift restores card shadows, centers progress labels and improves calendar spacing, long goal titles and tablet dock sizing."
 }
