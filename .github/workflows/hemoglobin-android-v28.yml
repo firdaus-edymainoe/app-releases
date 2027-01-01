@@ -122,6 +122,44 @@ jobs:
               paint.Bitmap { width: w, height: h, pixels: Vec.filled<u32>(w.to_u64() * h.to_u64(), 0xffffffff), opaque: true }
           }
 
+          priv fn request(r: page.Request) needs { Wire } {
+              if !r.lent.is_empty() || r.streams || r.asks || r.keepalive || r.prefetch || !r.integrity.is_empty() || r.headers.len() > 32 || r.body.len() > 262144 || r.url.len() > 4096 || r.method.len() > 12 {
+                  say(2,r.id,"")
+                  return
+              }
+              let purpose = match r.purpose {
+                  .Script => "script"
+                  .Style => "style"
+                  .Image => "image"
+                  .Font => "font"
+                  .Media => "media"
+                  .Track => "track"
+                  .Fetch => "fetch"
+                  .Json => "json"
+                  .Text => "text"
+                  _ => "unsupported"
+              }
+              let mode = match r.mode { .SameOrigin => "same"
+                  .NoCors => "no-cors"
+                  .Cors => "cors"
+                  .Navigate => "navigate" }
+              let credentials = match r.credentials { .Omit => "omit"
+                  .SameOrigin => "same"
+                  .Include => "include" }
+              let redirect = match r.redirect { .Follow => "follow"
+                  .Error => "error"
+                  .Manual => "manual" }
+              let cache = if r.cache is .OnlyIfCached { "offline" } else { "network" }
+              let policy = if r.rules.is_empty() { "open" } else { "bound" }
+              let kind = if r.is_module { "module" } else { "classic" }
+              for (k,v) in r.headers { if k.len() > 128 || v.len() > 8192 { say(2,r.id,""); return } }
+              say(13,r.id,"v2 $purpose $mode $credentials $redirect $cache $policy $kind")
+              say(14,r.id,r.method)
+              for (k,v) in r.headers { say(15,r.id,k); say(16,r.id,v) }
+              Wire.post(17,r.id,0,0,0,r.body,r.body.len())
+              say(2,r.id,r.url)
+          }
+
           @export("page_stream")
           pub fn page_stream(fd: i32) -> i32 needs { Wire } {
               Wire.init(fd)
@@ -129,6 +167,11 @@ jobs:
               let wait: i32 = 500
               let image = blank(1, 1)
               let headers: Vec<(str, str)> = []
+              let local: Vec<(str,str)> = []
+              let session: Vec<(str,str)> = []
+              let key_name = ""
+              let status_text = ""
+              let seed: Vec<u8> = []
               let started = false
               let address = ""
               let by: u32 = 0
@@ -147,19 +190,28 @@ jobs:
                           if a == 0 || b == 0 || a > 1536 || b > 1536 { return -2 }
                           image = blank(a,b)
                       }
-                      if op == 1 && !started {
+                      if op == 20 && !started { seed = move bytes }
+                      else if op == 21 && !started { key_name = std.text.from_utf8_lossy(bytes) }
+                      else if op == 22 && !started {
+                          let pair = (key_name.clone(),std.text.from_utf8_lossy(bytes))
+                          if a == 1 { session.push(move pair) } else { local.push(move pair) }
+                      } else if op == 1 && !started {
+                          if seed.len() != 32 { return -4 }
                           started = true
                           address = std.text.from_utf8_lossy(bytes)
-                          p.hear(.Start { view: viewport(a,b), seed: [1,2,3], picture: .Frames, around: .None }, now)
-                          p.hear(.Open(page.Opening { url: address.clone(), local_shelf: "local", session_shelf: "session", ..page.Opening.blank() }), now)
+                          p.hear(.Start { view: viewport(a,b), seed: std.mem.take(mut seed), picture: .Frames, around: .None }, now)
+                          p.hear(.Open(page.Opening { url: address.clone(), local: std.mem.take(mut local), session: std.mem.take(mut session), local_shelf: "local", session_shelf: "session", ..page.Opening.blank() }), now)
                       } else if !started { return -3 }
                       else if op == 2 { address = std.text.from_utf8_lossy(bytes) }
+                      else if op == 17 { status_text = std.text.from_utf8_lossy(bytes) }
+                      else if op == 18 { key_name = std.text.from_utf8_lossy(bytes) }
+                      else if op == 19 { headers.push((key_name.clone(),std.text.from_utf8_lossy(bytes))) }
                       else if op == 14 || op == 15 {
                           let name = if op == 14 { "content-security-policy" } else { "content-security-policy-report-only" }
                           headers.push((name, std.text.from_utf8_lossy(bytes)))
                       } else if op == 3 {
                           headers.push(("content-type", std.text.from_utf8_lossy(bytes)))
-                          p.hear(.Head(page.Head { id: a, url: address.clone(), redirected: false, status: 200, status_text: "OK", headers: std.mem.take(mut headers), visibility: .Basic }), now)
+                          p.hear(.Head(page.Head { id: a, url: address.clone(), redirected: c & 1 != 0, status: b.to_u16(), status_text: std.mem.take(mut status_text), headers: std.mem.take(mut headers), visibility: if c & 2 != 0 { .Cors } else { .Basic } }), now)
                       } else if op == 4 { p.hear(.Body { id: a, data: move bytes, done: true }, now) }
                       else if op == 5 { p.hear(.Failed { id: a, message: "Unavailable" }, now) }
                       else if op == 6 {
@@ -212,7 +264,18 @@ jobs:
                               image.shift(x,y,kept)
                           }
                           .Painted => Wire.pixels(image.width,image.height,image.pixels,image.pixels.len())
-                          .Fetch(r) => { if r.method == "GET" { say(2,r.id,r.url) } else { say(2,r.id,"") } }
+                          .Fetch(r) => request(r)
+                          .Abort(id) => say(18,id,"")
+                          .Store { session, key, value } => {
+                              let which: u32 = if session { 1 } else { 0 }
+                              if key is .Some(k) {
+                                  if k.len() <= 4096 {
+                                      say(19,which,k)
+                                      if value is .Some(v) { if v.len() <= 32768 { say(20,which,v) } else { say(21,which,"") } }
+                                      else { say(21,which,"") }
+                                  }
+                              } else { say(22,which,"") }
+                          }
                           .Navigate(n) => { if n.method == "GET" { say(3,if n.by_hand { 1 } else { 0 },n.url) } }
                           .Title(t) => say(4,0,t)
                           .Font { id, .. } => say(5,id,"")
@@ -291,7 +354,7 @@ jobs:
           BLOOD
           actual=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
           echo "Workspace digest $actual"
-          test "$actual" = 013884d17e7879a1a17831d3763d3d316ffa8ee64bffb037faf65c40241c7e24
+          test "$actual" = 3b369affccf1b69055937028d570d8be09aff875993fc82849e81348764c9e24
       - name: Build full page engine for Android API 28
         shell: bash
         run: |
