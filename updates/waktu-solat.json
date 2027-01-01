@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "com.firdaus.instantwaktusolat",
-  "versionCode": 39,
-  "versionName": "1.14.6",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/waktu-solat-v1.14.6/Waktu-Solat-1.14.6.apk",
-  "sha256": "c75cd1cf1658a56e1e28f87f597994e7ad3609f19f214e7e97dbf3b20b086173",
+  "versionCode": 41,
+  "versionName": "1.14.8",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/waktu-solat-v1.14.8/Waktu-Solat-1.14.8.apk",
+  "sha256": "e50e037f94c38034aec6aa5eed271394e11dac8b8485982fd71b5fa2cc981b89",
   "signingCertificateSha256": "5c319fb4f92a7e18743e6bf566e9d0a117c736d06c76a148dba3209016fd647f",
-  "releaseNotes": "Version-only release to test the launch update prompt. No feature or design changes."
+  "releaseNotes": "Official 2027 JAKIM district codes for Selangor and Sarawak. Native and web share one backend timetable revision, with verified annual offline fallback, daily refresh, and zone/date-specific caches. The existing watch mapping cannot be verified for revised Selangor/Sarawak zones; those watch sync requests are paused to prevent incorrect times. Other watch zones remain supported."
 }
