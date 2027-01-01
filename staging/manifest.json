@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "packageName": "my.whatif.midnight",
-  "versionCode": 14,
-  "versionName": "1.5.2",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.5.2/What-if-1.5.2.apk",
-  "sha256": "f1c28b59d1135bb646b6ef9250dc6b23b6d003c45f4738c36bc516b3de94d7ef",
-  "signingCertificateSha256": "96fe43358af5867f0d0359a7ce4bf55fd64b858eca5eddfdc0d05686c06fb582",
-  "releaseNotes": "Choose Health Connect combined or one step source under Today → Steps. Cached totals are labeled after a failed sync, and source changes preserve previous diary days."
+  "packageName": "com.firdaus.instantwaktusolat",
+  "versionCode": 41,
+  "versionName": "1.14.8",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/waktu-solat-v1.14.8/Waktu-Solat-1.14.8.apk",
+  "sha256": "e50e037f94c38034aec6aa5eed271394e11dac8b8485982fd71b5fa2cc981b89",
+  "signingCertificateSha256": "5c319fb4f92a7e18743e6bf566e9d0a117c736d06c76a148dba3209016fd647f",
+  "releaseNotes": "Official 2027 JAKIM district codes for Selangor and Sarawak. Native and web share one backend timetable revision, with verified annual offline fallback, daily refresh, and zone/date-specific caches. The existing watch mapping cannot be verified for revised Selangor/Sarawak zones; those watch sync requests are paused to prevent incorrect times. Other watch zones remain supported."
 }
