@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "my.whatif.midnight",
-  "versionCode": 11,
-  "versionName": "1.4.0",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.4.0/What-if-1.4.0.apk",
-  "sha256": "d2bf1fcc48ffba408e476d0bc4508a02f5d3996ab91c6212e50744d4ae3185e6",
+  "versionCode": 12,
+  "versionName": "1.5.0",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.5.0/What-if-1.5.0.apk",
+  "sha256": "8cfa87d11aa6b87e5c13ecfc2e0f0c95c106a8eee29c71ccf9122cd86078129c",
   "signingCertificateSha256": "96fe43358af5867f0d0359a7ce4bf55fd64b858eca5eddfdc0d05686c06fb582",
-  "releaseNotes": "Daybreak brings a touch-responsive sunrise, floating navigation, steps and meal logging on Today, and goal type changes that preserve earlier wins."
+  "releaseNotes": "Skyfall adds an animated sunrise, automatic affirmations with a one-tap skip, updated diary and health cards, and smoother floating navigation."
 }
