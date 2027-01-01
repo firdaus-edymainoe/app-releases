@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "my.whatif.midnight",
-  "versionCode": 13,
-  "versionName": "1.5.1",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.5.1/What-if-1.5.1.apk",
-  "sha256": "cc4aa813409858ab7f75ae401890ea772417ee0c528dfdd69525eee839a1e953",
+  "versionCode": 14,
+  "versionName": "1.5.2",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-v1.5.2/What-if-1.5.2.apk",
+  "sha256": "f1c28b59d1135bb646b6ef9250dc6b23b6d003c45f4738c36bc516b3de94d7ef",
   "signingCertificateSha256": "96fe43358af5867f0d0359a7ce4bf55fd64b858eca5eddfdc0d05686c06fb582",
-  "releaseNotes": "Lift restores card shadows, centers progress labels and improves calendar spacing, long goal titles and tablet dock sizing."
+  "releaseNotes": "Choose Health Connect combined or one step source under Today → Steps. Cached totals are labeled after a failed sync, and source changes preserve previous diary days."
 }
