@@ -72,8 +72,8 @@ jobs:
             } | tee -a ../results/summary.log
             if (( rc != 0 )); then failed=1; fi
           }
-          shard coordinator browser/browser_tests.blood -k origin -k sandbox -k frame -k cookie -k worker -k Worker -k permission -k policy -k redirect
-          shard page engine/page/lab_tests.blood -k Content-Security-Policy -k 'policy in a header' -k 'media source' -k MediaSource
+          shard policy net/cookies_tests.blood net/net_tests.blood engine/page/policy.blood
+          shard media_context engine/page/player_tests.blood engine/page/lab_tests.blood -k MediaSource -k 'media element' -k 'a film' -k Worker -k 'service worker' -k 'a frame' -k 'a sandbox' -k policy -k Content-Security-Policy -k 'trusted types'
           exit "$failed"
       - name: Save only test logs
         if: always()
