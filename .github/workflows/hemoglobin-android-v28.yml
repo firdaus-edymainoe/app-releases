@@ -53,8 +53,8 @@ jobs:
           sed -i '/test_deps:/d' vendor/image/package.blood
           cat >>engine/page/policy.blood <<'GUARD'
           
-          // Android embedding, GPL-3.0-only. No child browsing contexts or redirected requests.
-          // Keep source matching in the engine. Reject policies outside this embedding's profile.
+          // Android embedding, GPL-3.0-only. Keep native Policy.read, nonce/hash and URL matching intact.
+          // Unsupported enforcement directives, including sandbox without broker isolation, stop the page.
           priv fn supported_embedding_policy(x: PolicyText) -> bool {
               if x.reports { return true }
               if std.bytes.of_str(x.text).any({ c => c > 126 || c < 32 && c != 9 }) { return false }
@@ -62,10 +62,18 @@ jobs:
                   let words = part.split_whitespace()
                   if words.is_empty() { continue }
                   let name = words[0].ascii_lower_str()
-                  if !(name is "default-src" | "script-src" | "script-src-elem" | "script-src-attr" | "style-src" | "style-src-elem" | "style-src-attr" | "img-src" | "media-src" | "font-src" | "connect-src" | "frame-src" | "frame-ancestors" | "child-src" | "worker-src" | "object-src" | "base-uri" | "form-action") { return false }
+                  if name is "report-uri" | "report-to" | "upgrade-insecure-requests" | "block-all-mixed-content" | "trusted-types" { continue }
+                  if name == "require-trusted-types-for" {
+                      if words.len() != 2 || words[1] != "'script'" { return false }
+                      continue
+                  }
+                  if !(name is "default-src" | "script-src" | "script-src-elem" | "script-src-attr" | "style-src" | "style-src-elem" | "style-src-attr" | "img-src" | "media-src" | "font-src" | "connect-src" | "frame-src" | "frame-ancestors" | "child-src" | "worker-src" | "object-src" | "base-uri" | "form-action" | "manifest-src") { return false }
                   for i in 1..words.len() {
                       let s = words[i].ascii_lower_str()
-                      if !(s is "'none'" | "'self'" | "'unsafe-inline'" | "'unsafe-eval'" | "https:" | "data:" | "blob:" | "*") { return false }
+                      if !s.starts_with("'") { continue }
+                      if s is "'none'" | "'self'" | "'unsafe-inline'" | "'unsafe-eval'" | "'wasm-unsafe-eval'" | "'strict-dynamic'" | "'unsafe-hashes'" | "'report-sample'" | "'trusted-types-eval'" { continue }
+                      if s.starts_with("'nonce-") && s.ends_with("'") && s.len() > 8 || hash_in(s).is_some() { continue }
+                      return false
                   }
               }
               true
@@ -82,6 +90,7 @@ jobs:
           HOOK
           sed -i '/let found = policies_in(headers, origin)/r ../hook' engine/page/policy.blood
           sed -i '/pub struct Page {$/a\    pub embedding_blocked: bool = false' engine/page/page.blood
+          sed -i 's/^fn Page.policy_texts/pub fn Page.policy_texts/' engine/page/policy.blood
           cat >workspace.blood <<'BLOOD'
           Workspace {
               toolchain: "0.0.28"
@@ -160,6 +169,27 @@ jobs:
               say(2,r.id,r.url)
           }
 
+          // Adapted from Hemoglobin engine/page/lab_tests.blood, GPL-3.0-only.
+          // One in-memory same-origin frame and one dedicated blob worker. No shared heap.
+          priv fn inline_document(mut p: page.Page, c: page.Child, origin: str, now: f64, seed: Vec<u8>) {
+              let .Some(m) = c.source else { return }
+              let policies = p.policy_texts()
+              p.hear(.For(1),now)
+              p.hear(.Start { view: c.view, seed: seed.clone(), picture: .Frames, around: .Some((0,c.id)) },now)
+              p.hear(.Open(page.Opening { url: c.url.clone(), base: c.base.clone(), origin: origin.clone(), ancestors: [origin.clone()], kind: .Frame, name: c.name.clone(), policies: move policies, ..page.Opening.blank() }),now)
+              p.hear(.Head(page.Head { id: 0, url: c.url.clone(), redirected: false, status: 200, status_text: "OK", headers: [("content-type",m.type.clone())], visibility: .Basic }),now)
+              p.hear(.Body { id: 0, data: m.data.clone(), done: true },now)
+              p.hear(.For(0),now)
+          }
+
+          priv fn start_worker(mut w: page.Page, c: page.Child, origin: str, now: f64, seed: Vec<u8>, move policies: Vec<page.PolicyText>) {
+              let .Some(m) = c.source else { return }
+              w.hear(.Start { view: c.view, seed: seed.clone(), picture: .None, around: .None },now)
+              w.hear(.Open(page.Opening { url: c.url.clone(), origin: origin.clone(), kind: .Worker, name: c.name.clone(), policies: move policies, ..page.Opening.blank() }),now)
+              w.hear(.Head(page.Head { id: 0, url: c.url.clone(), redirected: false, status: 200, status_text: "OK", headers: [("content-type",m.type.clone())], visibility: .Basic }),now)
+              w.hear(.Body { id: 0, data: m.data.clone(), done: true },now)
+          }
+
           @export("page_stream")
           pub fn page_stream(fd: i32) -> i32 needs { Wire } {
               Wire.init(fd)
@@ -172,6 +202,13 @@ jobs:
               let key_name = ""
               let status_text = ""
               let seed: Vec<u8> = []
+              let frame_id: u32 = 0
+              let worker_id: u32 = 0
+              let workers: Vec<page.Page> = []
+              let owner = ""
+              let frame_seed: Vec<u8> = []
+              let worker_seed: Vec<u8> = []
+              let seen = page.SeenCookies {}
               let started = false
               let address = ""
               let by: u32 = 0
@@ -190,17 +227,28 @@ jobs:
                           if a == 0 || b == 0 || a > 1536 || b > 1536 { return -2 }
                           image = blank(a,b)
                       }
-                      if op == 20 && !started { seed = move bytes }
+                      if op == 23 { seen.homes.push(std.text.from_utf8_lossy(bytes)) }
+                      else if op == 24 {
+                          seen.text = std.text.from_utf8_lossy(bytes)
+                          seen.heard = a.to_u64()
+                          if started { p.hear(.Cookies(std.mem.replace(mut seen,page.SeenCookies {})),now) }
+                      }
+                      else if op == 25 && !started { frame_seed = move bytes }
+                      else if op == 26 && !started { worker_seed = move bytes }
+                      else if op == 20 && !started { seed = move bytes }
                       else if op == 21 && !started { key_name = std.text.from_utf8_lossy(bytes) }
                       else if op == 22 && !started {
                           let pair = (key_name.clone(),std.text.from_utf8_lossy(bytes))
                           if a == 1 { session.push(move pair) } else { local.push(move pair) }
                       } else if op == 1 && !started {
-                          if seed.len() != 32 { return -4 }
+                          if frame_seed.len() != 32 || worker_seed.len() != 32 || seed.len() != 32 { return -4 }
                           started = true
                           address = std.text.from_utf8_lossy(bytes)
+                          let location = url.parse(address,.None) catch { url.BadUrl { .. } => return -5 }
+                          owner = location.origin()
+                          if !owner.starts_with("https://") { return -6 }
                           p.hear(.Start { view: viewport(a,b), seed: std.mem.take(mut seed), picture: .Frames, around: .None }, now)
-                          p.hear(.Open(page.Opening { url: address.clone(), local: std.mem.take(mut local), session: std.mem.take(mut session), local_shelf: "local", session_shelf: "session", ..page.Opening.blank() }), now)
+                          p.hear(.Open(page.Opening { url: address.clone(), cookies: std.mem.replace(mut seen,page.SeenCookies {}), local: std.mem.take(mut local), session: std.mem.take(mut session), local_shelf: "local", session_shelf: "session", ..page.Opening.blank() }), now)
                       } else if !started { return -3 }
                       else if op == 2 { address = std.text.from_utf8_lossy(bytes) }
                       else if op == 17 { status_text = std.text.from_utf8_lossy(bytes) }
@@ -245,9 +293,18 @@ jobs:
                       say(12,0,"Unsupported CSP policy")
                       return 0
                   }
+                  by = 0
                   for m in move std.mem.take(mut p.out) {
                       if m is .From(number) { by = number; continue }
-                      if by != 0 { continue }
+                      if by != 0 {
+                          if by == 1 && frame_id != 0 && p.has_number(1) {
+                              if p.of_number(1).embedding_blocked { say(12,0,"Unsupported child CSP"); return 0 }
+                              if m is .Reached(.Loaded) { p.hear(.ChildLoaded(frame_id),now) }
+                              if m is .Fetch(r) { p.hear(.For(1),now); p.hear(.Failed { id: r.id, message: "Child network blocked" },now); p.hear(.For(0),now) }
+                              if m is .Font { id, .. } { p.hear(.For(1),now); p.hear(.Font {id,data:[],like:.None,lacks:.None},now); p.hear(.For(0),now) }
+                          }
+                          continue
+                      }
                       match m {
                           .Frame { x,y,width,height } => {
                               if x + width <= image.width && y + height <= image.height && p.of_number(0).has_pixels(x,y,width,height) {
@@ -264,6 +321,33 @@ jobs:
                               image.shift(x,y,kept)
                           }
                           .Painted => Wire.pixels(image.width,image.height,image.pixels,image.pixels.len())
+                          .SetCookie(line) => say(23,0,line)
+                          .Child(child) => {
+                              if child.kind == .Frame && child.near == 0 && frame_id == 0 && child.url == "about:srcdoc" && child.sandbox.is_none() && child.source is .Some(src) && src.lent.is_empty() && src.data.len() <= 524288 && child.view.width <= 1536.0 && child.view.height <= 1536.0 {
+                                  frame_id = child.id
+                                  inline_document(mut p, child, owner, now, frame_seed)
+                              } else if child.kind == .Worker && !child.shared && !child.module && workers.is_empty() && child.url.starts_with("blob:$owner/") && child.source is .Some(code) && code.lent.is_empty() && code.data.len() <= 524288 && (code.type is "text/javascript" | "application/javascript") {
+                                  worker_id = child.id
+                                  workers.push(page.Page.new())
+                                  start_worker(mut workers[0],child,owner,now,worker_seed,p.policy_texts())
+                              } else if child.kind == .Worker {
+                                  p.hear(.ChildEnded { id: child.id, why: "Unavailable worker" },now)
+                              } else { p.hear(.ChildMissing(child.id),now) }
+                          }
+                          .Post { to,data,ports, .. } if !workers.is_empty() && to == worker_id && ports.is_empty() && data.len() <= 1048576 => {
+                              workers[0].hear(.Posted { from: 0, data: data.clone(), origin: owner.clone(), ports: [] },now)
+                          }
+                          .ChildGone(id) if id == worker_id && !workers.is_empty() => {
+                              workers[0].hear(.Drop,now)
+                              let _ = workers.try_remove(0)
+                              worker_id = 0
+                          }
+                          .ChildGone(id) if id == frame_id && p.has_number(1) => {
+                              p.hear(.For(1),now)
+                              p.hear(.Drop,now)
+                              p.hear(.For(0),now)
+                              frame_id = 0
+                          }
                           .Fetch(r) => request(r)
                           .Abort(id) => say(18,id,"")
                           .Store { session, key, value } => {
@@ -288,10 +372,20 @@ jobs:
                           _ => {}
                       }
                   }
+                  if !workers.is_empty() {
+                      let _ = workers[0].work(now)
+                      for msg in move std.mem.take(mut workers[0].out) {
+                          if msg is .Post { data,ports, .. } && ports.is_empty() && data.len() <= 1048576 {
+                              p.hear(.Posted { from: worker_id, data: data.clone(), origin: owner.clone(), ports: [] },now)
+                          }
+                          if msg is .Fetch(r) { workers[0].hear(.Failed {id:r.id,message:"Worker network blocked"},now) }
+                      }
+                  }
                   wait = match status {
                       .Busy => 0
                       .Idle(due) => ((due ?? (now+500.0))-now).max(1.0).min(500.0).to_i32()
                   }
+                  if !workers.is_empty() && wait > 20 { wait = 20 }
               }
           }
           BLOOD
@@ -354,7 +448,7 @@ jobs:
           BLOOD
           actual=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
           echo "Workspace digest $actual"
-          test "$actual" = 3b369affccf1b69055937028d570d8be09aff875993fc82849e81348764c9e24
+          test "$actual" = 9353c2397490b6462c225029b7de179e6772fb05fd351c1edb3a0afd3cc91b18
       - name: Build full page engine for Android API 28
         shell: bash
         run: |
@@ -372,8 +466,10 @@ jobs:
           grep 'GLOBAL.*DEFAULT.*page_stream' ../out/elf.log
           test -s ../engine.h
           mv ../engine.so ../engine.h ../out/
+          export BLOOD_CC="$(command -v clang)"
+          /usr/bin/time -v -o ../out/linux-time.log timeout -k 15s 18m "$root/tool/blood" --db "$RUNNER_TEMP/engine-db" build android_renderer.main --emit cdylib --opt 0 --lto off --offline -o ../out/stream-linux.so 2>&1 | tee ../out/linux-build.log
           cd ../out
-          sha256sum engine.so engine.h | tee SHA256SUMS
+          sha256sum engine.so engine.h stream-linux.so | tee SHA256SUMS
       - name: Report resource usage
         if: always()
         run: |
@@ -388,6 +484,7 @@ jobs:
           path: |
             out/*.log
             out/engine.so
+            out/stream-linux.so
             out/engine.h
             out/SHA256SUMS
           retention-days: 3
