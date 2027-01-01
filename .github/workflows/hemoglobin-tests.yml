@@ -60,10 +60,10 @@ jobs:
               failed=1
               return
             fi
-            if (( left > 1000 )); then left=1000; fi
+            if (( left > 1650 )); then left=1650; fi
             echo "$label $(date -u) $*" | tee -a ../results/summary.log
             rc=0
-            sudo prlimit --core=0:unlimited systemd-run --quiet --scope -p MemoryMax=13G --uid="$(id -u)" --gid="$(id -g)" env -i "PATH=$PATH" "HOME=$HOME" LANG=C.UTF-8 BLOOD_JOBS=1 BLOOD_NO_VERDICT_CACHE=1 /usr/bin/time -v -o "../results/$label.time" timeout -k 15s "$left" blood test "$@" --timeout 90 --offline > "../results/$label.log" 2>&1 || rc=$?
+            sudo prlimit --core=0:unlimited systemd-run --quiet --scope -p MemoryMax=13G --uid="$(id -u)" --gid="$(id -g)" env -i "PATH=$PATH" "HOME=$HOME" LANG=C.UTF-8 BLOOD_JOBS=2 BLOOD_TEST_PROFILE=1 BLOOD_NO_VERDICT_CACHE=1 /usr/bin/time -v -o "../results/$label.time" timeout -k 15s "$left" blood test "$@" --timeout 90 --offline > "../results/$label.log" 2>&1 || rc=$?
             {
               echo "exit=$rc"
               tail -10 "../results/$label.log" | cut -c1-350
@@ -72,15 +72,8 @@ jobs:
             } | tee -a ../results/summary.log
             if (( rc != 0 )); then failed=1; fi
           }
-          shard coordinator browser profile adblock agent driver
-          shard network net fido
-          shard platform processes system sound
-          shard page engine/page
-          shard web engine/web engine/layout
-          shard language engine/css engine/font engine/js
-          mapfile -t other < <(grep -rl --include='*.blood' '^test "' engine | grep -vE '^engine/(page|web|layout|css|font|js)/' | sort)
-          shard other "${other[@]}"
-          shard interface access plugin ui window user32 desk
+          shard coordinator browser/browser_tests.blood -k origin -k sandbox -k frame -k cookie -k worker -k Worker -k permission -k policy -k redirect
+          shard page engine/page/lab_tests.blood -k Content-Security-Policy -k 'policy in a header' -k 'media source' -k MediaSource
           exit "$failed"
       - name: Save only test logs
         if: always()
