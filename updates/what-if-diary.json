@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "my.whatif.diary",
-  "versionCode": 20,
-  "versionName": "1.8.2",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-diary-v1.8.2/What-if-1.8.2.apk",
-  "sha256": "90f3f181ae306738a674aa9f8435a37c84d87579d12111c6840ae8c6212c6d09",
+  "versionCode": 21,
+  "versionName": "1.8.3",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-diary-v1.8.3/What-if-1.8.3.apk",
+  "sha256": "d3a0acb34321e54595548fda5711a82824c71beddf17b84c80ae352737004a3e",
   "signingCertificateSha256": "23d4fff37925d1a6950838965c7e431b7ec5c35e097d12d52368dba358ebceb4",
-  "releaseNotes": "Health step and calorie tiles now use white surfaces and softer, unclipped elevation in light mode, and distinct warm-charcoal surfaces in dark mode. Existing goals, meals and diary data are preserved."
+  "releaseNotes": "Today uses a foreground sheet that rises over the slower-moving hero, with progressive corner rounding, reversible scroll and matched status-bar background in both themes. Existing goals, meals and diary data stay on the device."
 }
