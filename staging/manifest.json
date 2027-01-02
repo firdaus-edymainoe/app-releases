@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "my.whatif.diary",
-  "versionCode": 17,
-  "versionName": "1.7.0",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-diary-v1.7.0/What-if-1.7.0.apk",
-  "sha256": "b5758ab7a80698413c0da0b812a3476209cbb04cee1f1d242feeaefd0ad32305",
+  "versionCode": 18,
+  "versionName": "1.8.0",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-diary-v1.8.0/What-if-1.8.0.apk",
+  "sha256": "f3923dd5b0fc4003335feebc0ce936afc7742ab84419d8475288d34681668064",
   "signingCertificateSha256": "23d4fff37925d1a6950838965c7e431b7ec5c35e097d12d52368dba358ebceb4",
-  "releaseNotes": "Clear Sky 1.7.0: refined light and dark appearance, polished dashboard and smaller motion details. Preserves your existing What If Diary goals, check-ins, meals and progress; uses the same verified signing identity as 1.6.0."
+  "releaseNotes": "Open Sky 1.8.0: refined What If diary experience with the same verified signing identity as 1.6.0 and 1.7.0. Existing goals, check-ins, meals and progress stay on your device."
 }
