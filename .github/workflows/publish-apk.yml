@@ -77,6 +77,7 @@ jobs:
           m=json.loads(pathlib.Path('staging/manifest.json').read_text())
           app_pins={
               'what-if': ('my.whatif.midnight','96fe43358af5867f0d0359a7ce4bf55fd64b858eca5eddfdc0d05686c06fb582'),
+              'what-if-diary': ('my.whatif.diary','23d4fff37925d1a6950838965c7e431b7ec5c35e097d12d52368dba358ebceb4'),
               'couch-browser': ('app.couchbrowser','7eb7949cdc5a9c59610bc9559936247b3800ec862a061530b01c379c1ed0502a'),
               'waktu-solat': ('com.firdaus.instantwaktusolat','5c319fb4f92a7e18743e6bf566e9d0a117c736d06c76a148dba3209016fd647f'),
           }

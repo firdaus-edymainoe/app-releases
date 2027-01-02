@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "packageName": "com.firdaus.instantwaktusolat",
-  "versionCode": 42,
-  "versionName": "1.14.9",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/waktu-solat-v1.14.9/Waktu-Solat-1.14.9.apk",
-  "sha256": "f530763a9c99e42458f8b9c8eacb90c2c2ee56534c7b4ae521044f32a58cfac5",
-  "signingCertificateSha256": "5c319fb4f92a7e18743e6bf566e9d0a117c736d06c76a148dba3209016fd647f",
-  "releaseNotes": "Restores Selangor and Sarawak watch sync for the existing Meridian R11 watchface and Waktu Solat Sync 1.1.0 receiver. All 69 official 2027 JAKIM zones were checked against the delivered watch calendar. No watch reinstallation necessary for that pair. Phone, widgets and website continue using the official canonical codes and shared backend timetable."
+  "packageName": "my.whatif.diary",
+  "versionCode": 16,
+  "versionName": "1.6.0",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-diary-v1.6.0/What-if-1.6.0.apk",
+  "sha256": "f94a253e3f303f06ec3350d82bba5cfbe80da6dc5388f21177e1217dc75843da",
+  "signingCertificateSha256": "23d4fff37925d1a6950838965c7e431b7ec5c35e097d12d52368dba358ebceb4",
+  "releaseNotes": "New What If Diary with its independently preserved signing identity. Imports local What-if.json goal, diary, daily check-in and meal records. Installs alongside legacy What If; verify your imported history before removing the old app. Reconnect Health Connect and any optional meal-assistant credentials."
 }
