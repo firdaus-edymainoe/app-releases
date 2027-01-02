@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "packageName": "my.whatif.diary",
-  "versionCode": 19,
-  "versionName": "1.8.1",
-  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-diary-v1.8.1/What-if-1.8.1.apk",
-  "sha256": "5d38b7d189eb1b42864cf0bcf0215225f7d3f2f39da7af15d50cec56bcd2079b",
+  "versionCode": 20,
+  "versionName": "1.8.2",
+  "apkUrl": "https://github.com/firdaus-edymainoe/app-releases/releases/download/what-if-diary-v1.8.2/What-if-1.8.2.apk",
+  "sha256": "90f3f181ae306738a674aa9f8435a37c84d87579d12111c6840ae8c6212c6d09",
   "signingCertificateSha256": "23d4fff37925d1a6950838965c7e431b7ec5c35e097d12d52368dba358ebceb4",
-  "releaseNotes": "Fixes system-bar seams, Today refresh gestures and OTA cache freshness. Existing goals, meals, diary and progress remain on your device."
+  "releaseNotes": "Health step and calorie tiles now use white surfaces and softer, unclipped elevation in light mode, and distinct warm-charcoal surfaces in dark mode. Existing goals, meals and diary data are preserved."
 }
